@@ -26,6 +26,53 @@ inline std::string_view trim_spaces(std::string_view s) {
     return s;
 }
 
+// Классификация типа по букве спецификатора:
+// 'd' — целые (кроме bool), 'f' — плавающие, 's' — string, 'c' — char, '\0' — не поддерживается.
+
+template <typename T>
+inline constexpr char type_spec = [] {
+    if constexpr (std::is_same_v<T, std::string>) {
+        return 's';
+    } else if constexpr (std::is_same_v<T, char>) {
+        return 'c';
+    } else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>) {
+        return 'd';
+    } else if constexpr (std::is_floating_point_v<T>) {
+        return 'f';
+    } else {
+        return '\0';
+    }
+}();
+
+template <typename T>
+inline constexpr bool is_supported_type_v = type_spec<T> != '\0';
+
+// Спецификатор конвертации: содержимое плейсхолдера {}.
+// Пустой плейсхолдер "{}" разрешён для любого поддерживаемого типа,
+// непустой обязан начинаться с '%' (как в scanf) и содержать одну букву:
+// 'd' — целые, 'f' — плавающие, 's' — строки, 'c' — символы.
+
+struct conversion_specifier {
+    bool is_empty = true;  // "{}" — спецификатор не задан
+    char spec = '\0';      // 'd', 'f', 's', 'c'
+};
+
+// Разбор содержимого плейсхолдера.
+// Ошибка, если внутри {} не распознанный спецификатор.
+
+inline std::expected<conversion_specifier, scan_error> parse_conversion_specifier(std::string_view fmt) {
+    if (fmt.empty()) {
+        return conversion_specifier{};
+    }
+    if (fmt.front() == '%') {
+        fmt.remove_prefix(1);
+    }
+    if (fmt.size() == 1 && (fmt.front() == 'd' || fmt.front() == 'f' || fmt.front() == 's' || fmt.front() == 'c')) {
+        return conversion_specifier{false, fmt.front()};
+    }
+    return std::unexpected(scan_error{std::string{"Unknown conversion specifier: \""} + std::string{fmt} + "\""});
+}
+
 // Функция для конвертации подстроки исходных данных в конкретный тип.
 // Поддерживает целые и вещественные числа, std::string и char.
 // Исключений нет: все ошибки возвращаются через std::expected.
@@ -37,11 +84,11 @@ std::expected<T, scan_error> parse_value(std::string_view input) {
     if constexpr (std::is_same_v<T, std::string>) {
         return std::string(input);
     } else if constexpr (std::is_same_v<T, char>) {
-        if (input.size() != 1 /* ровно один символ */) {
+        if (input.size() != 1) {
             return std::unexpected(
                 scan_error{std::string{"Expected a single character, got: \""} + std::string{input} + "\""});
         }
-        return input.front();  // ровно один символ после обрезки
+        return input.front();
     } else if constexpr ((std::is_integral_v<T> && !std::is_same_v<T, bool>) || std::is_floating_point_v<T>) {
         T result{};
         const auto [ptr, ec] = std::from_chars(input.data(), input.data() + input.size(), result);
@@ -61,12 +108,29 @@ std::expected<T, scan_error> parse_value(std::string_view input) {
     }
 }
 
-// Функция для парсинга значения с учетом спецификатора формата
-// TODO: убрать заглушку, реализовать функционал
+// Проверка совместимости разобранного спецификатора с типом.
+// Возвращает тот же spec — чтобы продолжить цепочку.
+
+template <typename T>
+std::expected<conversion_specifier, scan_error> check_type_compatibility(const conversion_specifier &spec,
+                                                                         std::string_view fmt) {
+    if (spec.is_empty || spec.spec == type_spec<T>) {
+        return spec;
+    }
+    return std::unexpected(scan_error{std::string{"Type mismatch for specifier: \""} + std::string{fmt} + "\""});
+}
+
+// Функция для парсинга значения с учетом спецификатора формата.
+// Возвращает ошибку, если тип и спецификатор конвертации несовместимы.
 
 template <typename T>
 std::expected<T, scan_error> parse_value_with_format(std::string_view input, std::string_view fmt) {
-    return std::unexpected(scan_error{"Not implemented yet"});
+    if constexpr (!is_supported_type_v<T>) {
+        return std::unexpected(scan_error{"Unsupported type for parse_value_with_format"});
+    }
+    return parse_conversion_specifier(fmt)
+        .and_then([&fmt](const conversion_specifier &spec) { return check_type_compatibility<T>(spec, fmt); })
+        .and_then([&input](const conversion_specifier &) { return parse_value<T>(input); });
 }
 
 // Функция для проверки корректности входных данных и выделения из обеих строк интересующих данных для парсинга
