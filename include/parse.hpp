@@ -16,7 +16,7 @@ namespace stdx::details {
 
 // Обрезка пробельных символов по краям подстроки
 
-inline std::string_view trim_spaces(std::string_view s) {
+inline std::string_view trim_spaces(std::string_view s) noexcept {
     while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) {
         s.remove_prefix(1);
     }
@@ -75,8 +75,8 @@ inline std::expected<conversion_specifier, scan_error> parse_conversion_specifie
 
 // Функция для конвертации подстроки исходных данных в конкретный тип.
 // Поддерживает целые и вещественные числа, std::string и char.
-// Исключений нет: все ошибки возвращаются через std::expected.
-
+// Ошибки разбора возвращаются значением (std::unexpected),
+// исключения как механизм сигнализации ошибок не используются.
 template <typename T>
 std::expected<T, scan_error> parse_value(std::string_view input) {
     input = trim_spaces(input);
