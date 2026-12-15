@@ -466,6 +466,21 @@ TEST(Scan, AnchorAtEndMismatchIsError) {
     EXPECT_TRUE(message_contains(result.error(), "Unformatted text in input and format string are different"));
 }
 
+// Якорь в конце совпал, но после него остался текст — ошибка,
+// а не молчаливое отбрасывание хвоста.
+TEST(Scan, AnchorAtEndWithExtraInputIsError) {
+    auto result = stdx::scan<int>("42 items and apples", "{} items");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Unformatted text in input and format string are different"));
+}
+
+// Хвост из одних пробелов после последнего якоря допустим.
+TEST(Scan, AnchorAtEndTrailingSpacesTolerated) {
+    auto result = stdx::scan<int>("42 items   ", "{} items");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), 42);
+}
+
 // Формат начинается с плейсхолдера и кончается им — минимум без якорей.
 TEST(Scan, PlaceholderOnlyMatchesWholeInput) {
     auto result = stdx::scan<int>("42", "{}");

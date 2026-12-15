@@ -174,11 +174,14 @@ parse_sources(std::string_view input, std::string_view format) {
     if (start < format.size()) {
         std::string_view remaining_format = format.substr(start);
         auto pos = input.find(remaining_format);
-        if (input.size() < remaining_format.size() || pos == std::string_view::npos) {
+
+        // Якорь не найден либо после него остался непробельный хвост —
+        // в обоих случаях якорная ошибка. Пробельный хвост допустим.
+        if (pos == std::string_view::npos || !trim_spaces(input.substr(pos + remaining_format.size())).empty()) {
             return std::unexpected(scan_error{"Unformatted text in input and format string are different"});
         }
+
         input_parts.emplace_back(input.substr(0, pos));
-        input = input.substr(pos + remaining_format.size());
     } else {
         input_parts.emplace_back(input);
     }
