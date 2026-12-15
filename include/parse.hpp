@@ -154,8 +154,15 @@ parse_sources(std::string_view input, std::string_view format) {
         // проверяем его наличие во входной строке
         if (open > start) {
             std::string_view between = format.substr(start, open - start);
+
+            // Вход обязан начинаться с первого якоря. Ведущие пробелы стерпелись —
+            // единообразно с trim_spaces; любой другой префикс молча терять нельзя.
+            if (start == 0) {
+                input = trim_spaces(input);
+            }
+
             auto pos = input.find(between);
-            if (input.size() < between.size() || pos == std::string_view::npos) {
+            if (pos == std::string_view::npos || (start == 0 && pos != 0)) {
                 return std::unexpected(scan_error{"Unformatted text in input and format string are different"});
             }
             if (start != 0) {
@@ -173,6 +180,15 @@ parse_sources(std::string_view input, std::string_view format) {
     // Проверяем оставшийся текст после последней }
     if (start < format.size()) {
         std::string_view remaining_format = format.substr(start);
+        // Формат без плейсхолдеров: вход обязан совпасть с ним целиком
+        // (пробелы по краям стерпелись).
+        if (start == 0) {
+            if (trim_spaces(input) != remaining_format) {
+                return std::unexpected(scan_error{"Unformatted text in input and format string are different"});
+            }
+            return std::pair{format_parts, input_parts};
+        }
+
         auto pos = input.find(remaining_format);
 
         // Якорь не найден либо после него остался непробельный хвост —

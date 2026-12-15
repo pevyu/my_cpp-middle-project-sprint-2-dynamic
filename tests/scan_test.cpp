@@ -481,6 +481,28 @@ TEST(Scan, AnchorAtEndTrailingSpacesTolerated) {
     EXPECT_EQ(std::get<0>(result->values()), 42);
 }
 
+// Текст до первого якоря — ошибка, а не молчаливое отбрасывание префикса.
+TEST(Scan, GarbagePrefixBeforeAnchorIsError) {
+    auto result = stdx::scan<int>("garbage number 1", "number {}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Unformatted text in input and format string are different"));
+}
+
+// Ведущие пробелы перед первым якорем допустимы — допуск явный,
+// а не побочный эффект работы find.
+TEST(Scan, LeadingSpacesBeforeAnchorTolerated) {
+    auto result = stdx::scan<int>("  number 42", "number {}");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), 42);
+}
+
+// Формат без плейсхолдеров: вход обязан совпасть с ним целиком.
+TEST(Scan, NoPlaceholdersMismatchIsError) {
+    auto result = stdx::scan<>("garbage nothing", "nothing");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Unformatted text in input and format string are different"));
+}
+
 // Формат начинается с плейсхолдера и кончается им — минимум без якорей.
 TEST(Scan, PlaceholderOnlyMatchesWholeInput) {
     auto result = stdx::scan<int>("42", "{}");
