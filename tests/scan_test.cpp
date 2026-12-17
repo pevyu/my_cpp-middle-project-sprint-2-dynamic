@@ -3,11 +3,23 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 #include "parse.hpp"
 #include "scan.hpp"
 
 using stdx::details::parse_value;
+
+namespace {
+// Контракт набора перегрузок values(): фиксируется на этапе компиляции.
+// Без перегрузки && у rvalue-объекта выберется const &-версия и тип
+// результата будет const tuple<int>& — сборка сломается, а не промолчит.
+static_assert(std::is_same_v<decltype(std::declval<stdx::details::scan_result<int> &&>().values()), std::tuple<int>>);
+static_assert(std::is_same_v<decltype(std::declval<stdx::details::scan_result<int> &>().values()), std::tuple<int> &>);
+static_assert(std::is_same_v<decltype(std::declval<const stdx::details::scan_result<int> &>().values()),
+                             const std::tuple<int> &>);
+}  // namespace
 
 // ============================================================
 // std::string — единственная ветка без сценария ошибки
@@ -538,4 +550,13 @@ TEST(Scan, UnknownSpecifierErrorKeepsPercent) {
     auto result = stdx::scan<int>("42", "{%x}");
     ASSERT_FALSE(result.has_value());
     EXPECT_TRUE(message_contains(result.error(), R"(Unknown conversion specifier: "%x")"));
+}
+
+// Контракт перегрузки &&: для rvalue scan_result values() отдаёт tuple по значению.
+// Без &&-перегрузки срабатывает const &-версия и возвращает ссылку на поле
+// временного объекта (dangling reference) — UB, для подтверждения теста
+// требуется ASAN сборка кода (см. README.md).
+TEST(Scan, RvalueValuesReturnsXref) {
+    const auto &values = stdx::scan<int>("number 42", "number {}").value().values();
+    EXPECT_EQ(std::get<0>(values), 42);
 }

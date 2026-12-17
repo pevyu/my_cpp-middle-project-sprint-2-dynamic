@@ -17,8 +17,9 @@ template <typename... Ts>
 struct scan_result {
     std::tuple<Ts...> values_;
 
-    std::tuple<Ts...> &values() & { return values_; }
-    const std::tuple<Ts...> &values() const & { return values_; }
+    std::tuple<Ts...> &values() & noexcept { return values_; }
+    const std::tuple<Ts...> &values() const & noexcept { return values_; }
+    std::tuple<Ts...> values() && noexcept { return std::move(values_); }
 };
 
 }  // namespace stdx::details
