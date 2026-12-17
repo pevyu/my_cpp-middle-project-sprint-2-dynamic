@@ -532,3 +532,10 @@ TEST(Scan, LeadingPlaceholderAnchorMismatchIsError) {
     ASSERT_FALSE(result.has_value());
     EXPECT_TRUE(message_contains(result.error(), "Unformatted text in input and format string are different"));
 }
+
+// Плейсхолдер в сообщении об ошибке указывается в исходном виде — с процентом.
+TEST(Scan, UnknownSpecifierErrorKeepsPercent) {
+    auto result = stdx::scan<int>("42", "{%x}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), R"(Unknown conversion specifier: "%x")"));
+}

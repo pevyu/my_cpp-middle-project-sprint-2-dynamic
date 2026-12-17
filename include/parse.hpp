@@ -64,13 +64,16 @@ inline std::expected<conversion_specifier, scan_error> parse_conversion_specifie
     if (fmt.empty()) {
         return conversion_specifier{};
     }
+
+    const std::string_view original_fmt = fmt;  // для сообщения об ошибке — с процентом
     if (fmt.front() == '%') {
         fmt.remove_prefix(1);
     }
     if (fmt.size() == 1 && (fmt.front() == 'd' || fmt.front() == 'f' || fmt.front() == 's' || fmt.front() == 'c')) {
         return conversion_specifier{false, fmt.front()};
     }
-    return std::unexpected(scan_error{std::string{"Unknown conversion specifier: \""} + std::string{fmt} + "\""});
+    return std::unexpected(
+        scan_error{std::string{"Unknown conversion specifier: \""} + std::string{original_fmt} + "\""});
 }
 
 // Функция для конвертации подстроки исходных данных в конкретный тип.
