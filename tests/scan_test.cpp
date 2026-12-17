@@ -29,6 +29,10 @@ bool message_contains(const stdx::details::scan_error &err, std::string_view par
 
 }  // namespace
 
+// ============================================================
+// Happy path — типовые сценарии без ошибок
+// ============================================================
+
 TEST(Scan, SinglePlaceholderString) {
     auto result = stdx::scan<std::string>("number", "{}");
     ASSERT_TRUE(result.has_value());
@@ -73,6 +77,10 @@ TEST(Scan, EmptyPackNoPlaceholders) {
     ASSERT_TRUE(result.has_value());
 }
 
+// ============================================================
+// Ошибки формата — несоответствие числа плейсхолдеров и типов
+// ============================================================
+
 TEST(Scan, MorePlaceholdersThanTypes) {
     auto result = stdx::scan<int>("1 2", "{} {}");
     ASSERT_FALSE(result.has_value());
@@ -89,8 +97,10 @@ TEST(Scan, FewerPlaceholdersThanTypes) {
     EXPECT_TRUE(message_contains(result.error(), "got 1"));
 }
 
-// Ошибки с нижних уровней (parse_value, parse_conversion_specifier) должны
-// дойти до вызывающего scan без потерь — возвращается исходная ошибка.
+// ============================================================
+// Пробрасывание ошибок с нижних уровней (parse_value,
+// parse_conversion_specifier) — scan возвращает исходную ошибку
+// ============================================================
 
 TEST(Scan, TypeMismatchPropagatesToCaller) {
     auto result = stdx::scan<int>("value", "{%f}");
@@ -104,11 +114,22 @@ TEST(Scan, UnknownSpecifierPropagatesToCaller) {
     EXPECT_TRUE(message_contains(result.error(), "Unknown conversion specifier"));
 }
 
+// Плейсхолдер в сообщении об ошибке указывается в исходном виде — с процентом.
+TEST(Scan, UnknownSpecifierErrorKeepsPercent) {
+    auto result = stdx::scan<int>("42", "{%x}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), R"(Unknown conversion specifier: "%x")"));
+}
+
 TEST(Scan, InvalidNumberPropagatesToCaller) {
     auto result = stdx::scan<int>("abc", "{}");
     ASSERT_FALSE(result.has_value());
     EXPECT_TRUE(message_contains(result.error(), "Cannot parse value"));
 }
+
+// ============================================================
+// Якоря — позиция в формате и поведение при несовпадении
+// ============================================================
 
 TEST(Scan, AnchorNotFoundIsError) {
     auto result = stdx::scan<int>("hello world", "number {}");
@@ -223,12 +244,9 @@ TEST(Scan, LeadingPlaceholderAnchorMismatchIsError) {
     EXPECT_TRUE(message_contains(result.error(), "Unformatted text in input and format string are different"));
 }
 
-// Плейсхолдер в сообщении об ошибке указывается в исходном виде — с процентом.
-TEST(Scan, UnknownSpecifierErrorKeepsPercent) {
-    auto result = stdx::scan<int>("42", "{%x}");
-    ASSERT_FALSE(result.has_value());
-    EXPECT_TRUE(message_contains(result.error(), R"(Unknown conversion specifier: "%x")"));
-}
+// ============================================================
+// Контракт accessor'ов scan_result (values &&)
+// ============================================================
 
 // Контракт перегрузки &&: для rvalue scan_result values() отдаёт tuple по значению.
 // Без &&-перегрузки срабатывает const &-версия и возвращает ссылку на поле
