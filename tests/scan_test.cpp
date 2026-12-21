@@ -47,6 +47,36 @@ TEST(Scan, IntAndDouble) {
     EXPECT_DOUBLE_EQ(std::get<1>(values), 3.14);
 }
 
+// Явные формы {%d} и {%s} наравне с {} — смешанный сценарий с якорем между значениями.
+TEST(Scan, ExplicitSpecifiersMixed) {
+    auto result = stdx::scan<int, std::string>("id 42 name alice", "id {%d} name {}");
+    ASSERT_TRUE(result.has_value());
+    const auto &values = result->values();
+    EXPECT_EQ(std::get<0>(values), 42);
+    EXPECT_EQ(std::get<1>(values), "alice");
+}
+
+// Явная строковая форма {%s} — синоним {}: съедает весь вход.
+TEST(Scan, ExplicitStringSpecifierConsumesAllInput) {
+    auto result = stdx::scan<std::string>("hello world", "{%s}");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), "hello world");
+}
+
+TEST(Scan, ExplicitStringSpecifierConsumesRemainingInput) {
+    auto result = stdx::scan<std::string>("hello world, how are you?", "hello {%s}");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), "world, how are you?");
+}
+
+// Строковый плейсхолдер между якорями: захватывает всё до следующего якоря,
+// пробелы по краям обрезаются.
+TEST(Scan, StringPlaceholderBetweenAnchorsCapturesMiddle) {
+    auto result = stdx::scan<std::string>("hello  world, how are you?", "hello{%s} are you?");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), "world, how");
+}
+
 TEST(Scan, SameTypeRepeated) {
     auto result = stdx::scan<int, int, int>("1 2 3", "{} {} {}");
     ASSERT_TRUE(result.has_value());
