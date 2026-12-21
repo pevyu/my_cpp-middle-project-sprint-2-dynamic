@@ -56,6 +56,20 @@ TEST(Scan, ExplicitSpecifiersMixed) {
     EXPECT_EQ(std::get<1>(values), "alice");
 }
 
+// Явная форма {%u} — беззнаковые целые: принимает беззнаковый тип,
+// отвергает знаковый с ошибкой несовместимости.
+TEST(Scan, UnsignedSpecifierParsesUnsigned) {
+    auto result = stdx::scan<unsigned>("42", "{%u}");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), 42u);
+}
+
+TEST(Scan, UnsignedSpecifierTypeMismatch) {
+    auto result = stdx::scan<int>("42", "{%u}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Type mismatch for specifier"));
+}
+
 // Явная строковая форма {%s} — синоним {}: съедает весь вход.
 TEST(Scan, ExplicitStringSpecifierConsumesAllInput) {
     auto result = stdx::scan<std::string>("hello world", "{%s}");
