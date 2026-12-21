@@ -44,44 +44,14 @@ TEST(ParseValue, StringOnlySpacesBecomesEmpty) {
 }
 
 // ============================================================
-// char — ровно один символ после обрезки, иначе ошибка
+// char — не входит в список поддерживаемых типов задания
 // ============================================================
 
-TEST(ParseValue, CharSingle) {
+TEST(ParseValue, CharIsUnsupported) {
+    // char не входит в список типов задания: строки, целые и плавающие — без char.
     auto result = parse_value<char>("B");
-    ASSERT_TRUE(result.has_value());
-    EXPECT_EQ(*result, 'B');
-}
-
-TEST(ParseValue, CharTrimsSpaces) {
-    auto result = parse_value<char>("  B ");
-    ASSERT_TRUE(result.has_value());
-    EXPECT_EQ(*result, 'B');
-}
-
-TEST(ParseValue, CharTwoCharsIsError) {
-    auto result = parse_value<char>("ab");
     ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().message, "Expected a single character, got: \"ab\"");
-}
-
-TEST(ParseValue, CharNumericStringIsError) {
-    // "66" не превращается в символ с кодом 66 — char парсится только как символ
-    auto result = parse_value<char>("66");
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().message, "Expected a single character, got: \"66\"");
-}
-
-TEST(ParseValue, CharEmptyIsError) {
-    auto result = parse_value<char>("");
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().message, "Expected a single character, got: \"\"");
-}
-
-TEST(ParseValue, CharOnlySpacesIsError) {
-    auto result = parse_value<char>("   ");
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().message, "Expected a single character, got: \"\"");
+    EXPECT_EQ(result.error().message, "Unsupported type for parse_value");
 }
 
 // ============================================================

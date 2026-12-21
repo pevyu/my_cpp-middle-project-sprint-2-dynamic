@@ -100,12 +100,11 @@ TEST(Scan, SameTypeRepeated) {
     EXPECT_EQ(std::get<2>(values), 3);
 }
 
-TEST(Scan, StringAndChar) {
-    auto result = stdx::scan<std::string, char>("name = x", "{} = {%c}");
-    ASSERT_TRUE(result.has_value());
-    const auto &values = result->values();
-    EXPECT_EQ(std::get<0>(values), "name");
-    EXPECT_EQ(std::get<1>(values), 'x');
+// char не входит в список поддерживаемых типов: сквозной сценарий ошибки.
+TEST(Scan, CharTypeIsUnsupported) {
+    auto result = stdx::scan<char>("x", "{}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Unsupported type for parse_value_with_format"));
 }
 
 TEST(Scan, TrimsSpacesAroundValues) {

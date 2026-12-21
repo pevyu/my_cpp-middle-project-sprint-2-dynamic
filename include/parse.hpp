@@ -28,15 +28,13 @@ inline std::string_view trim_spaces(std::string_view s) noexcept {
 
 // Классификация типа по букве спецификатора:
 // 'd' — знаковые целые, 'u' — беззнаковые целые, 'f' — плавающие,
-// 's' — string, 'c' — char, '\0' — не поддерживается.
+// 's' — string.
 
 template <typename T>
 inline constexpr char type_spec = [] {
     if constexpr (std::is_same_v<T, std::string>) {
         return 's';
-    } else if constexpr (std::is_same_v<T, char>) {
-        return 'c';
-    } else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>) {
+    } else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, char>) {
         return std::is_unsigned_v<T> ? 'u' : 'd';
     } else if constexpr (std::is_floating_point_v<T>) {
         return 'f';
@@ -51,15 +49,15 @@ inline constexpr bool is_supported_type_v = type_spec<T> != '\0';
 // Спецификатор конвертации: содержимое плейсхолдера {}.
 // Пустой плейсхолдер "{}" разрешён для любого поддерживаемого типа,
 // непустой обязан начинаться с '%' (как в scanf) и содержать одну букву:
-// 'd' — знаковые целые, 'u' — беззнаковые целые, 'f' — плавающие, 's' — строки, 'c' — символы.
+// 'd' — знаковые целые, 'u' — беззнаковые целые, 'f' — плавающие, 's' — строки.
 
 struct conversion_specifier {
     bool is_empty = true;  // "{}" — спецификатор не задан
-    char spec = '\0';      // 'd', 'u', 'f', 's', 'c'
+    char spec = '\0';      // 'd', 'u', 'f', 's'
 };
 
 // Разбор содержимого плейсхолдера.
-// Ошибка, если внутри {} не распознанный спецификатор.
+// Ошибка, если внутри {} нераспознанный спецификатор.
 
 inline std::expected<conversion_specifier, scan_error> parse_conversion_specifier(std::string_view fmt) {
     if (fmt.empty()) {
@@ -71,8 +69,7 @@ inline std::expected<conversion_specifier, scan_error> parse_conversion_specifie
         fmt.remove_prefix(1);
     }
     if (fmt.size() == 1 &&
-        (fmt.front() == 'd' || fmt.front() == 'u' || fmt.front() == 'f' || fmt.front() == 's' ||
-         fmt.front() == 'c')) {
+        (fmt.front() == 'd' || fmt.front() == 'u' || fmt.front() == 'f' || fmt.front() == 's')) {
         return conversion_specifier{false, fmt.front()};
     }
     return std::unexpected(
@@ -80,22 +77,15 @@ inline std::expected<conversion_specifier, scan_error> parse_conversion_specifie
 }
 
 // Функция для конвертации подстроки исходных данных в конкретный тип.
-// Поддерживает целые и вещественные числа, std::string и char.
-// Ошибки разбора возвращаются значением (std::unexpected),
-// исключения как механизм сигнализации ошибок не используются.
+// Поддерживает целые и вещественные числа, и std::string.
 template <typename T>
 std::expected<T, scan_error> parse_value(std::string_view input) {
     input = trim_spaces(input);
 
     if constexpr (std::is_same_v<T, std::string>) {
         return std::string(input);
-    } else if constexpr (std::is_same_v<T, char>) {
-        if (input.size() != 1) {
-            return std::unexpected(
-                scan_error{std::string{"Expected a single character, got: \""} + std::string{input} + "\""});
-        }
-        return input.front();
-    } else if constexpr ((std::is_integral_v<T> && !std::is_same_v<T, bool>) || std::is_floating_point_v<T>) {
+    } else if constexpr ((std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, char>) ||
+                         std::is_floating_point_v<T>) {
         T result{};
         const auto [ptr, ec] = std::from_chars(input.data(), input.data() + input.size(), result);
         if (ec == std::errc::invalid_argument) {
