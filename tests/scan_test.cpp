@@ -91,6 +91,13 @@ TEST(Scan, StringPlaceholderBetweenAnchorsCapturesMiddle) {
     EXPECT_EQ(std::get<0>(result->values()), "world, how");
 }
 
+TEST(Scan, StringViewLikeString) {
+    auto result = stdx::scan<std::string_view, std::string_view>("name = alice", "{} = {%s}");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(std::get<0>(result->values()), "name");
+    EXPECT_EQ(std::get<1>(result->values()), "alice");
+}
+
 TEST(Scan, SameTypeRepeated) {
     auto result = stdx::scan<int, int, int>("1 2 3", "{} {} {}");
     ASSERT_TRUE(result.has_value());

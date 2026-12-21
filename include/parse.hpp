@@ -28,11 +28,11 @@ inline std::string_view trim_spaces(std::string_view s) noexcept {
 
 // Классификация типа по букве спецификатора:
 // 'd' — знаковые целые, 'u' — беззнаковые целые, 'f' — плавающие,
-// 's' — string.
+// 's' — string и string_view.
 
 template <typename T>
 inline constexpr char type_spec = [] {
-    if constexpr (std::is_same_v<T, std::string>) {
+    if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>) {
         return 's';
     } else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, char>) {
         return std::is_unsigned_v<T> ? 'u' : 'd';
@@ -77,13 +77,15 @@ inline std::expected<conversion_specifier, scan_error> parse_conversion_specifie
 }
 
 // Функция для конвертации подстроки исходных данных в конкретный тип.
-// Поддерживает целые и вещественные числа, и std::string.
+// Поддерживает целые и вещественные числа, и строковые типы (std::string, std::string_view).
 template <typename T>
 std::expected<T, scan_error> parse_value(std::string_view input) {
     input = trim_spaces(input);
 
-    if constexpr (std::is_same_v<T, std::string>) {
-        return std::string(input);
+    if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>) {
+        // Возвращается именно T(input), а не std::string(input), т.к. для string_view вид должен
+        // указывать на вход, а не на уничтожаемый временный std::string.
+        return T(input);
     } else if constexpr ((std::is_integral_v<T> && !std::is_same_v<T, bool> && !std::is_same_v<T, char>) ||
                          std::is_floating_point_v<T>) {
         T result{};

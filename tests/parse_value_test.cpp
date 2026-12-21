@@ -43,6 +43,12 @@ TEST(ParseValue, StringOnlySpacesBecomesEmpty) {
     EXPECT_EQ(*result, "");
 }
 
+TEST(ParseValue, StringViewSimple) {
+    auto result = parse_value<std::string_view>("  bob ");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, "bob");
+}
+
 // ============================================================
 // char — не входит в список поддерживаемых типов задания
 // ============================================================
@@ -356,6 +362,19 @@ TEST(ParseValueWithFormat, ParsingErrorPropagates) {
     auto result = parse_value_with_format<int>("abc", "");
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error().message, "Cannot parse value: \"abc\"");
+}
+
+TEST(ParseValueWithFormat, StringSpecifierWithStringView) {
+    auto result = parse_value_with_format<std::string_view>("alice", "%s");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, "alice");
+}
+
+TEST(ParseValueWithFormat, IntSpecifierWithStringViewIsError) {
+    // Числовые спецификаторы не принимают строковые типы — в обе стороны.
+    auto result = parse_value_with_format<std::string_view>("42", "%d");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Type mismatch for specifier: \"%d\"");
 }
 
 // Неподдержанный тип отсекается первой проверкой parse_value_with_format.
