@@ -6,6 +6,13 @@
 
 #include "parse.hpp"
 
+// type_spec вызывается только с неквалифицированными типами:
+// гарантия лежит на build_result, который снимает cv до парсинга.
+static_assert(stdx::details::type_spec<int> == 'd');
+static_assert(stdx::details::type_spec<unsigned int> == 'u');
+static_assert(stdx::details::type_spec<double> == 'f');
+static_assert(stdx::details::type_spec<std::string_view> == 's');
+
 using stdx::details::parse_value;
 using stdx::details::parse_value_with_format;
 

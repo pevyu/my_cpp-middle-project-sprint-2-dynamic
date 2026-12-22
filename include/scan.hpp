@@ -4,11 +4,17 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "parse.hpp"
 #include "types.hpp"
+
+// scan принимает только нессылочные типы: ссылки запрещены заданием,
+// парсить в ссылку некуда — tuple хранит значения.
+template <typename T>
+concept scan_type = !std::is_reference_v<T>;
 
 namespace stdx::details {
 
@@ -22,7 +28,7 @@ template <typename T, typename... Rest>
 std::expected<std::tuple<T, Rest...>, scan_error> build_result(const std::vector<std::string_view> &format_parts,
                                                                const std::vector<std::string_view> &input_parts,
                                                                size_t index) {
-    auto head = parse_value_with_format<T>(input_parts[index], format_parts[index]);
+    auto head = parse_value_with_format<std::remove_cv_t<T>>(input_parts[index], format_parts[index]);
     if (!head.has_value()) {
         return std::unexpected(head.error());
     }
@@ -43,6 +49,7 @@ std::expected<std::tuple<T, Rest...>, scan_error> build_result(const std::vector
 namespace stdx {
 
 template <typename... Ts>
+    requires(scan_type<Ts> && ...)
 std::expected<details::scan_result<Ts...>, details::scan_error> scan(std::string_view input, std::string_view format) {
     const auto sources = details::parse_sources<Ts...>(input, format);
     if (!sources.has_value()) {

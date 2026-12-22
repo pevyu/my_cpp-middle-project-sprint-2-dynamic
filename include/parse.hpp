@@ -29,7 +29,8 @@ inline std::string_view trim_spaces(std::string_view s) noexcept {
 // Классификация типа по букве спецификатора:
 // 'd' — знаковые целые, 'u' — беззнаковые целые, 'f' — плавающие,
 // 's' — string и string_view.
-
+// Вызывается только с типами без cv-квалификации: cv снимает scan
+// перед парсингом (build_result), поэтому квалификация здесь не ожидается.
 template <typename T>
 inline constexpr char type_spec = [] {
     if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>) {
