@@ -10,8 +10,8 @@
 // Ссылки запрещены заданием: фиксируем на этапе компиляции.
 // Прямой вызов scan<int&> не компилируется GCC.
 // Поэтому проверяем сам концепт.
-static_assert(!scan_type<int&>);
-static_assert(!scan_type<int&&>);
+static_assert(!scan_type<int &>);
+static_assert(!scan_type<int &&>);
 static_assert(scan_type<int>);
 static_assert(scan_type<const double>);
 
@@ -168,6 +168,24 @@ TEST(Scan, UnknownSpecifierPropagatesToCaller) {
     auto result = stdx::scan<int>("1", "{%x}");
     ASSERT_FALSE(result.has_value());
     EXPECT_TRUE(message_contains(result.error(), "Unknown conversion specifier"));
+}
+
+TEST(Scan, OutOfRangePropagatesToCaller) {
+    auto result = stdx::scan<int>("number 99999999999999", "number {}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Value out of range"));
+}
+
+TEST(Scan, FloatingOutOfRangePropagatesToCaller) {
+    auto result = stdx::scan<double>("value 1e999", "value {}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Value out of range"));
+}
+
+TEST(Scan, TrailingCharactersPropagatesToCaller) {
+    auto result = stdx::scan<int>("number 12abc", "number {}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_TRUE(message_contains(result.error(), "Trailing characters after value"));
 }
 
 // Плейсхолдер в сообщении об ошибке указывается в исходном виде — с процентом.
