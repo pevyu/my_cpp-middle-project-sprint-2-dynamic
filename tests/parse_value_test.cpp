@@ -56,6 +56,18 @@ TEST(ParseValue, StringViewSimple) {
     EXPECT_EQ(*result, "bob");
 }
 
+TEST(ParseValue, StringViewEmptyIsOk) {
+    auto result = parse_value<std::string_view>("");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, "");
+}
+
+TEST(ParseValue, StringViewKeepsInnerSpaces) {
+    auto result = parse_value<std::string_view>(" hello world  ");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, "hello world");
+}
+
 // ============================================================
 // char — не входит в список поддерживаемых типов задания
 // ============================================================
@@ -135,6 +147,12 @@ TEST(ParseValue, UnsignedSimple) {
     EXPECT_EQ(*result, 100u);
 }
 
+TEST(ParseValue, UnsignedZero) {
+    auto result = parse_value<unsigned>("0");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, 0U);
+}
+
 TEST(ParseValue, UnsignedOutOfRange) {
     auto result = parse_value<unsigned>("99999999999");
     ASSERT_FALSE(result.has_value());
@@ -164,6 +182,156 @@ TEST(ParseValue, LongLongOutOfRange) {
 }
 
 // ============================================================
+// int64_t — явная проверка типа
+// ============================================================
+
+TEST(ParseValue, Int64MaxValue) {
+    auto result = parse_value<int64_t>("9223372036854775807");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, 9223372036854775807LL);
+}
+
+TEST(ParseValue, Int64MinValue) {
+    auto result = parse_value<int64_t>("-9223372036854775808");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, -9223372036854775807LL - 1);
+}
+
+TEST(ParseValue, Int64OutOfRange) {
+    auto result = parse_value<int64_t>("-9223372036854775809");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Value out of range: \"-9223372036854775809\"");
+}
+
+// ============================================================
+// uint64_t — максимум диапазона и его переполнение
+// ============================================================
+
+TEST(ParseValue, Uint64MaxValue) {
+    auto result = parse_value<uint64_t>("18446744073709551615");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, 18446744073709551615ULL);
+}
+
+TEST(ParseValue, Uint64OutOfRange) {
+    auto result = parse_value<uint64_t>("18446744073709551616");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Value out of range: \"18446744073709551616\"");
+}
+
+TEST(ParseValue, Uint64MinusIsError) {
+    auto result = parse_value<uint64_t>("-1");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Cannot parse value: \"-1\"");
+}
+
+// ============================================================
+// int16_t / uint16_t — границы 16-битных типов
+// ============================================================
+
+TEST(ParseValue, Int16Boundaries) {
+    auto min_value = parse_value<int16_t>("-32768");
+    ASSERT_TRUE(min_value.has_value());
+    EXPECT_EQ(*min_value, -32768);
+
+    auto max_value = parse_value<int16_t>("32767");
+    ASSERT_TRUE(max_value.has_value());
+    EXPECT_EQ(*max_value, 32767);
+}
+
+TEST(ParseValue, Int16OutOfRange) {
+    auto over = parse_value<int16_t>("32768");
+    ASSERT_FALSE(over.has_value());
+    EXPECT_EQ(over.error().message, "Value out of range: \"32768\"");
+
+    auto under = parse_value<int16_t>("-32769");
+    ASSERT_FALSE(under.has_value());
+    EXPECT_EQ(under.error().message, "Value out of range: \"-32769\"");
+}
+
+TEST(ParseValue, Uint16Boundaries) {
+    auto max_value = parse_value<uint16_t>("65535");
+    ASSERT_TRUE(max_value.has_value());
+    EXPECT_EQ(*max_value, 65535);
+}
+
+TEST(ParseValue, Uint16Zero) {
+    auto result = parse_value<uint16_t>("0");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, 0);
+}
+
+TEST(ParseValue, Uint16OutOfRange) {
+    auto over = parse_value<uint16_t>("65536");
+    ASSERT_FALSE(over.has_value());
+    EXPECT_EQ(over.error().message, "Value out of range: \"65536\"");
+
+    auto negative = parse_value<uint16_t>("-1");
+    ASSERT_FALSE(negative.has_value());
+    EXPECT_EQ(negative.error().message, "Cannot parse value: \"-1\"");
+}
+
+// ============================================================
+// int32_t / uint32_t — границы 32-битных типов
+// ============================================================
+
+TEST(ParseValue, Int32Boundaries) {
+    auto min_value = parse_value<int32_t>("-2147483648");
+    ASSERT_TRUE(min_value.has_value());
+    EXPECT_EQ(*min_value, -2147483648);
+
+    auto max_value = parse_value<int32_t>("2147483647");
+    ASSERT_TRUE(max_value.has_value());
+    EXPECT_EQ(*max_value, 2147483647);
+}
+
+TEST(ParseValue, Int32OutOfRange) {
+    auto over = parse_value<int32_t>("2147483648");
+    ASSERT_FALSE(over.has_value());
+    EXPECT_EQ(over.error().message, "Value out of range: \"2147483648\"");
+}
+
+TEST(ParseValue, Int32BelowMinIsError) {
+    auto result = parse_value<int32_t>("-2147483649");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Value out of range: \"-2147483649\"");
+}
+
+TEST(ParseValue, Uint32Boundaries) {
+    auto max_value = parse_value<uint32_t>("4294967295");
+    ASSERT_TRUE(max_value.has_value());
+    EXPECT_EQ(*max_value, 4294967295U);
+}
+
+TEST(ParseValue, Uint32Zero) {
+    auto result = parse_value<uint32_t>("0");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(*result, 0U);
+}
+
+TEST(ParseValue, Uint32OutOfRange) {
+    auto over = parse_value<uint32_t>("4294967296");
+    ASSERT_FALSE(over.has_value());
+    EXPECT_EQ(over.error().message, "Value out of range: \"4294967296\"");
+}
+
+TEST(ParseValue, Uint32MinusIsError) {
+    auto result = parse_value<uint32_t>("-1");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Cannot parse value: \"-1\"");
+}
+
+// ============================================================
+// float — переполнение float-ветки from_chars
+// ============================================================
+
+TEST(ParseValue, FloatOutOfRange) {
+    auto result = parse_value<float>("3.5e38");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Value out of range: \"3.5e38\"");
+}
+
+// ============================================================
 // int8_t — это signed char, но НЕ plain char: числовая ветка
 // ============================================================
 
@@ -189,6 +357,12 @@ TEST(ParseValue, Int8OutOfRange) {
     auto result = parse_value<int8_t>("200");
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error().message, "Value out of range: \"200\"");
+}
+
+TEST(ParseValue, Int8BelowMinIsError) {
+    auto result = parse_value<int8_t>("-129");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Value out of range: \"-129\"");
 }
 
 // ============================================================
@@ -251,6 +425,12 @@ TEST(ParseValue, FloatSimple) {
     auto result = parse_value<float>("1.5");
     ASSERT_TRUE(result.has_value());
     EXPECT_FLOAT_EQ(*result, 1.5f);
+}
+
+TEST(ParseValue, FloatNegative) {
+    auto result = parse_value<float>("-2.5");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_FLOAT_EQ(*result, -2.5f);
 }
 
 TEST(ParseValue, FloatingNotANumber) {
@@ -350,11 +530,24 @@ TEST(ParseValueWithFormat, UnsignedSpecifierWithSignedTypeIsError) {
     EXPECT_EQ(result.error().message, "Type mismatch for specifier: \"%u\"");
 }
 
+TEST(ParseValueWithFormat, SignedSpecifierWithUnsignedTypeIsError) {
+    auto result = parse_value_with_format<unsigned>("42", "%d");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Type mismatch for specifier: \"%d\"");
+}
+
 // {%f} с целым — симметричный сценарий несовместимости.
 TEST(ParseValueWithFormat, FloatSpecifierWithIntTypeIsError) {
     auto result = parse_value_with_format<int>("3.14", "%f");
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error().message, "Type mismatch for specifier: \"%f\"");
+}
+
+// {%f} с плавающим типом — позитивный сценарий спецификатора.
+TEST(ParseValueWithFormat, FloatSpecifierWithDoubleType) {
+    auto result = parse_value_with_format<double>("3.14", "%f");
+    ASSERT_TRUE(result.has_value());
+    EXPECT_DOUBLE_EQ(*result, 3.14);
 }
 
 // Неизвестный спецификатор отсекается на уровне грамматики.
