@@ -17,7 +17,10 @@ target_include_directories(${target} INTERFACE include/)
 set(test_target scan_tests)
 
 add_executable(${test_target} tests/main.cpp
-        tests/scan_test.cpp
+        tests/scan_anchor_test.cpp
+        tests/scan_basic_test.cpp
+        tests/scan_error_test.cpp
+        tests/scan_result_test.cpp
         tests/parse_value_float_test.cpp
         tests/parse_value_signed_test.cpp
         tests/parse_value_string_test.cpp
