@@ -89,7 +89,16 @@ cd build
 
 ### Команда для запуска тестов
 
-Для запуска тестов вы можете воспользоваться удобным расширением `C++ TestMate`:
+Сборка и запуск тестов из терминала (обычная конфигурация):
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --clean-first && ctest --test-dir build --output-on-failure
+```
+
+То же самое с AddressSanitizer — см. раздел «Сборка и запуск тестов с ASan» ниже: генерация `build-asan`, затем тот же паттерн `cmake --build build-asan --clean-first && ctest --test-dir build-asan --output-on-failure`.
+
+Для запуска тестов вы также можете воспользоваться удобным расширением `C++ TestMate`:
 
 ![](misc/test_mate.png)
 
@@ -111,8 +120,7 @@ cd build
 
 ```bash
 cmake -B build-asan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address -g"
-cmake --build build-asan --clean-first
-ctest --test-dir build-asan --output-on-failure
+cmake --build build-asan --clean-first && ctest --test-dir build-asan --output-on-failure
 ```
 
 При успешном прогоне ASan не печатает ничего дополнительно — зелёный вывод ctest означает чистую память.
