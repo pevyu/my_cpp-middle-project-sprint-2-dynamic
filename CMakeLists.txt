@@ -16,7 +16,15 @@ target_include_directories(${target} INTERFACE include/)
 
 set(test_target scan_tests)
 
-add_executable(${test_target} tests/main.cpp tests/scan_test.cpp tests/parse_value_test.cpp)
+add_executable(${test_target} tests/main.cpp
+        tests/scan_test.cpp
+        tests/parse_value_float_test.cpp
+        tests/parse_value_signed_test.cpp
+        tests/parse_value_string_test.cpp
+        tests/parse_value_unsigned_test.cpp
+        tests/parse_value_unsupported_test.cpp
+        tests/parse_value_with_format_test.cpp
+)
 target_link_libraries(${test_target} PRIVATE ${target} GTest::GTest GTest::Main)
 
 # Включаем тестирование
