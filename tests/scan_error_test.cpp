@@ -5,6 +5,17 @@
 
 #include "scan.hpp"
 
+// Классификатор ссылок и прочих неподдерживаемых типов фиксируется на компиляции,
+// а итоговое поведение scan — рантайм-тестом ReferenceTypeGivesError.
+static_assert(!stdx::details::is_supported_type_v<int &>);
+static_assert(!stdx::details::is_supported_type_v<int &&>);
+static_assert(!stdx::details::is_supported_type_v<char>);
+static_assert(!stdx::details::is_supported_type_v<bool>);
+static_assert(!stdx::details::is_supported_type_v<void *>);
+static_assert(stdx::details::is_supported_type_v<int>);
+static_assert(stdx::details::is_supported_type_v<const double>);
+static_assert(stdx::details::is_supported_type_v<std::string_view>);
+
 namespace {
 
 bool message_contains(const stdx::details::scan_error &err, std::string_view part) {
@@ -28,7 +39,7 @@ TEST(Scan, UnsignedSpecifierTypeMismatch) {
 TEST(Scan, CharTypeIsUnsupported) {
     auto result = stdx::scan<char>("x", "{}");
     ASSERT_FALSE(result.has_value());
-    EXPECT_TRUE(message_contains(result.error(), "Unsupported type for parse_value_with_format"));
+    EXPECT_TRUE(message_contains(result.error(), "Unsupported type in scan"));
 }
 
 TEST(Scan, MorePlaceholdersThanTypes) {

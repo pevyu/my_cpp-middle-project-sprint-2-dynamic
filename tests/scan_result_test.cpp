@@ -41,3 +41,10 @@ TEST(Scan, ConstQualifiedStringTypes) {
     EXPECT_EQ(std::get<0>(result->values()), "name");
     EXPECT_EQ(std::get<1>(result->values()), "alice");
 }
+
+TEST(Scan, ReferenceTypeGivesError) {
+    // Ссылки — неподдерживаемый тип: ошибка в рантайме, а не на этапе компиляции.
+    auto result = stdx::scan<int&>("42", "{}");
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().message, "Unsupported type in scan");
+}

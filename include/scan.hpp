@@ -11,11 +11,6 @@
 #include "parse.hpp"
 #include "types.hpp"
 
-// scan принимает только нессылочные типы: ссылки запрещены заданием,
-// парсить в ссылку некуда — tuple хранит значения.
-template <typename T>
-concept scan_type = !std::is_reference_v<T>;
-
 namespace stdx::details {
 
 // Собирает извлеченные значения в tuple: тип Ts[i] парсится из input_parts[i] с учётом
@@ -48,36 +43,46 @@ std::expected<std::tuple<T, Rest...>, scan_error> build_result(const std::vector
 
 namespace stdx {
 
+// Whitelist типов, которые scan умеет парсить; всё прочее — приводит scan_error.
+// Ссылочные типы сюда не входят: проверка идёт по cv-снятым типам.
+template <typename T>
+concept supported_type = details::is_supported_type_v<T>;
+
+// Неподдерживаемые типы, включая ссылочные, дают scan_error в рантайме.
+// Перед проверкой cv-квалификаторы снимаются: const std::string остаётся поддерживаемым.
+// Ветка else отброшена на компиляции: expected от ссылочного типа не инстанцируется.
 template <typename... Ts>
-    requires(scan_type<Ts> && ...)
 std::expected<details::scan_result<Ts...>, details::scan_error> scan(std::string_view input, std::string_view format) {
-    const auto sources = details::parse_sources<Ts...>(input, format);
-    if (!sources.has_value()) {
-        return std::unexpected(sources.error());
-    }
-
-    const auto &[format_parts, input_parts] = *sources;
-    if (format_parts.size() != sizeof...(Ts)) {
-        std::string message = "Placeholder count mismatch: expected ";
-        message += std::to_string(sizeof...(Ts));
-        message += ", got ";
-        message += std::to_string(format_parts.size());
-        return std::unexpected(details::scan_error{std::move(message)});
-    }
-
-    // Для пустого пакета — возвращается пустой результат.
-    // build_result при пустом Ts... не компилируется
-    // (вызов build_result<> без типов не имеет перегрузки),
-    // поэтому ветка с этим вызовом охраняется с помощью if constexpr.
-
-    if constexpr (sizeof...(Ts) == 0) {
-        return details::scan_result<Ts...>{std::tuple<>{}};
+    if constexpr (((!supported_type<std::remove_cv_t<Ts>>) || ...)) {
+        return std::unexpected(details::scan_error{"Unsupported type in scan"});
     } else {
-        auto values = details::build_result<Ts...>(format_parts, input_parts, 0);
-        if (!values.has_value()) {
-            return std::unexpected(values.error());
+        const auto sources = details::parse_sources<Ts...>(input, format);
+        if (!sources.has_value()) {
+            return std::unexpected(sources.error());
         }
-        return details::scan_result<Ts...>{std::move(*values)};
+
+        const auto &[format_parts, input_parts] = *sources;
+        if (format_parts.size() != sizeof...(Ts)) {
+            std::string message = "Placeholder count mismatch: expected ";
+            message += std::to_string(sizeof...(Ts));
+            message += ", got ";
+            message += std::to_string(format_parts.size());
+            return std::unexpected(details::scan_error{std::move(message)});
+        }
+
+        // Для пустого пакета — возвращается пустой результат.
+        // build_result при пустом Ts... не компилируется
+        // (вызов build_result<> без типов не имеет перегрузки),
+        // поэтому ветка с этим вызовом охраняется с помощью if constexpr.
+        if constexpr (sizeof...(Ts) == 0) {
+            return details::scan_result<Ts...>{std::tuple<>{}};
+        } else {
+            auto values = details::build_result<Ts...>(format_parts, input_parts, 0);
+            if (!values.has_value()) {
+                return std::unexpected(values.error());
+            }
+            return details::scan_result<Ts...>{std::move(*values)};
+        }
     }
 }
 
