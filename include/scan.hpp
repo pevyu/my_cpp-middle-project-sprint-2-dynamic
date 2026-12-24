@@ -1,6 +1,7 @@
 #pragma once
 
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -13,28 +14,32 @@
 
 namespace stdx::details {
 
-template <typename T, typename... Rest, std::size_t I, std::size_t... Is>
-std::expected<std::tuple<T, Rest...>, scan_error> build_result_impl(std::index_sequence<I, Is...>,
-                                                                    const std::vector<std::string_view> &format_parts,
-                                                                    const std::vector<std::string_view> &input_parts) {
-    auto head = parse_value_with_format<std::remove_cv_t<T>>(input_parts[I], format_parts[I]);
-    if (!head.has_value()) {
-        return std::unexpected(head.error());
-    }
+template <typename... Ts, std::size_t... Is>
+std::expected<std::tuple<Ts...>, scan_error> build_result_impl(std::index_sequence<Is...>,
+                                                               const std::vector<std::string_view> &format_parts,
+                                                               const std::vector<std::string_view> &input_parts) {
+    // Braced-init-list вычисляется строго слева направо: порядок парсинга тот же,
+    // что при последовательной раскрутке Ts... Пустой пакет не доходит сюда
+    // (отсекается в scan).
+    std::tuple<std::expected<std::remove_cv_t<Ts>, scan_error>...> parsed{
+        parse_value_with_format<std::remove_cv_t<Ts>>(input_parts[Is], format_parts[Is])...};
 
-    if constexpr (sizeof...(Rest) == 0) {
-        return std::tuple<T>{std::move(*head)};
-    } else {
-        auto tail = build_result_impl<Rest...>(std::index_sequence<Is...>{}, format_parts, input_parts);
-        if (!tail.has_value()) {
-            return std::unexpected(tail.error());
+    std::optional<scan_error> error;
+    auto pick_error = [&]<std::size_t J>() {
+        if (!error && !std::get<J>(parsed).has_value()) {
+            error = std::move(std::get<J>(parsed).error());
         }
-        return std::tuple_cat(std::tuple<T>{std::move(*head)}, std::move(*tail));
+    };
+    (pick_error.template operator()<Is>(), ...);
+
+    if (error) {
+        return std::unexpected(std::move(*error));
     }
+    return std::tuple<Ts...>{std::move(std::get<Is>(parsed).value())...};
 }
 
-// Индексы задаёт std::index_sequence: головной NTTP I — позиция в Ts... и одновременно
-// элемент format_parts и input_parts. Пустой пакет не доходит сюда (отсекается в scan).
+// Индексы задаёт std::index_sequence: элемент Is — позиция в Ts... и одновременно
+// элемент format_parts и input_parts.
 template <typename... Ts>
 std::expected<std::tuple<Ts...>, scan_error> build_result(const std::vector<std::string_view> &format_parts,
                                                           const std::vector<std::string_view> &input_parts) {
