@@ -13,11 +13,10 @@
 
 namespace stdx::details {
 
-// Рекурсия по пакету типов: NTTP I — позиция в Ts..., она же индекс в format_parts
-// и input_parts (размер сверён с sizeof...(Ts) в scan). Первая ошибка прерывает сборку.
-template <std::size_t I, typename T, typename... Rest>
-std::expected<std::tuple<T, Rest...>, scan_error> build_result(const std::vector<std::string_view> &format_parts,
-                                                               const std::vector<std::string_view> &input_parts) {
+template <typename T, typename... Rest, std::size_t I, std::size_t... Is>
+std::expected<std::tuple<T, Rest...>, scan_error> build_result_impl(std::index_sequence<I, Is...>,
+                                                                    const std::vector<std::string_view> &format_parts,
+                                                                    const std::vector<std::string_view> &input_parts) {
     auto head = parse_value_with_format<std::remove_cv_t<T>>(input_parts[I], format_parts[I]);
     if (!head.has_value()) {
         return std::unexpected(head.error());
@@ -26,12 +25,20 @@ std::expected<std::tuple<T, Rest...>, scan_error> build_result(const std::vector
     if constexpr (sizeof...(Rest) == 0) {
         return std::tuple<T>{std::move(*head)};
     } else {
-        auto tail = build_result<I + 1, Rest...>(format_parts, input_parts);
+        auto tail = build_result_impl<Rest...>(std::index_sequence<Is...>{}, format_parts, input_parts);
         if (!tail.has_value()) {
             return std::unexpected(tail.error());
         }
         return std::tuple_cat(std::tuple<T>{std::move(*head)}, std::move(*tail));
     }
+}
+
+// Индексы задаёт std::index_sequence: головной NTTP I — позиция в Ts... и одновременно
+// элемент format_parts и input_parts. Пустой пакет не доходит сюда (отсекается в scan).
+template <typename... Ts>
+std::expected<std::tuple<Ts...>, scan_error> build_result(const std::vector<std::string_view> &format_parts,
+                                                          const std::vector<std::string_view> &input_parts) {
+    return build_result_impl<Ts...>(std::index_sequence_for<Ts...>{}, format_parts, input_parts);
 }
 
 }  // namespace stdx::details
@@ -67,7 +74,7 @@ std::expected<details::scan_result<Ts...>, details::scan_error> scan(std::string
         if constexpr (sizeof...(Ts) == 0) {
             return details::scan_result<Ts...>{std::tuple<>{}};
         } else {
-            auto values = details::build_result<0, Ts...>(format_parts, input_parts);
+            auto values = details::build_result<Ts...>(format_parts, input_parts);
             if (!values.has_value()) {
                 return std::unexpected(values.error());
             }
