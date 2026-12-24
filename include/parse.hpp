@@ -69,8 +69,7 @@ inline std::expected<conversion_specifier, scan_error> parse_conversion_specifie
     if (fmt.front() == '%') {
         fmt.remove_prefix(1);
     }
-    if (fmt.size() == 1 &&
-        (fmt.front() == 'd' || fmt.front() == 'u' || fmt.front() == 'f' || fmt.front() == 's')) {
+    if (fmt.size() == 1 && (fmt.front() == 'd' || fmt.front() == 'u' || fmt.front() == 'f' || fmt.front() == 's')) {
         return conversion_specifier{false, fmt.front()};
     }
     return std::unexpected(
