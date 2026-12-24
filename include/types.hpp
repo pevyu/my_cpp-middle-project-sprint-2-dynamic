@@ -1,5 +1,8 @@
 #pragma once
 
+#include <string>
+#include <tuple>
+
 namespace stdx::details {
 
 // Класс для хранения ошибки неуспешного сканирования
@@ -12,7 +15,11 @@ struct scan_error {
 
 template <typename... Ts>
 struct scan_result {
-    // здесь ваш код
+    std::tuple<Ts...> values_;
+
+    [[nodiscard]] std::tuple<Ts...> &values() & noexcept { return values_; }
+    [[nodiscard]] const std::tuple<Ts...> &values() const & noexcept { return values_; }
+    [[nodiscard]] std::tuple<Ts...> values() && noexcept { return std::move(values_); }
 };
 
-} // namespace stdx::details
+}  // namespace stdx::details
