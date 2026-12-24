@@ -52,7 +52,8 @@ template <typename T>
 concept supported_type = details::is_supported_type_v<T>;
 
 template <typename... Ts>
-std::expected<details::scan_result<Ts...>, details::scan_error> scan(std::string_view input, std::string_view format) {
+[[nodiscard]] std::expected<details::scan_result<Ts...>, details::scan_error> scan(std::string_view input,
+                                                                                   std::string_view format) {
     if constexpr (((!supported_type<std::remove_cv_t<Ts>>) || ...)) {
         return std::unexpected(details::scan_error{"Unsupported type in scan"});
     } else {
